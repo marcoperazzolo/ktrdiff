@@ -60,6 +60,32 @@ describe('DirectoryDiffEngine', () => {
     expect(normalizePath('dir\\sub\\a.ktr')).toBe('dir/sub/a.ktr');
   });
 
+  it('a same-named file in another folder is moved when identical, a removal and an addition when edited (D9)', () => {
+    const flow = (path: string, limit: number): DocumentInput => ({ name: path,
+      content: K.transformation('T', K.dummyStep('A', 0, 0) + K.step('Read', 'TableInput', 1, 0, `<sql>SELECT 1</sql><limit>${limit}</limit>`)) });
+    const same = compareDirectories([flow('one/flow.ktr', 3)], [flow('backup/flow.ktr', 3)], advancedConfig());
+    expect(same.files).toHaveLength(1);
+    expect(same.files[0]).toMatchObject({ beforePath: 'one/flow.ktr', afterPath: 'backup/flow.ktr', status: 'moved', method: 'basename' });
+    expect(JSON.parse(renderDirectoryJson(same, advancedConfig())).summary).toMatchObject({ moved: 1, renamed: 0 });
+    const edited = compareDirectories([flow('one/flow.ktr', 3)], [flow('backup/flow.ktr', 5)], advancedConfig());
+    expect(edited.files.map((f) => [f.status, f.beforePath ?? f.afterPath])).toEqual([['added', 'backup/flow.ktr'], ['removed', 'one/flow.ktr']]);
+    // Another name with the same content stays a rename, also across folders.
+    const renamed = compareDirectories([flow('one/flow.ktr', 3)], [flow('two/sales.ktr', 3)], advancedConfig());
+    expect(renamed.files[0]).toMatchObject({ status: 'renamed', method: 'semantic' });
+  });
+
+  it('subfolders: false compares only the top of each folder and counts what it left out', () => {
+    const b = [ktr('a.ktr', 'A', 0), ktr('backup/a.ktr', 'A', 0), ktr('backup/old/b.ktr', 'B', 0)];
+    const a = [ktr('a.ktr', 'A', 1), ktr('backup/a.ktr', 'A', 0)];
+    const all = compareDirectories(b, a, advancedConfig());
+    expect(all.files.map((f) => f.afterPath ?? f.beforePath)).toEqual(['a.ktr', 'backup/a.ktr', 'backup/old/b.ktr']);
+    const top = compareDirectories(b, a, advancedConfig(), { subfolders: false });
+    expect(top.files.map((f) => [f.afterPath, f.status])).toEqual([['a.ktr', 'modified']]);
+    expect(top.warnings).toEqual([expect.objectContaining({ code: 'subfolders_excluded', message: '3 file(s) in subfolders left out' })]);
+    // Nothing in subfolders: no warning.
+    expect(compareDirectories([ktr('a.ktr', 'A', 0)], [ktr('a.ktr', 'A', 0)], advancedConfig(), { subfolders: false }).warnings).toEqual([]);
+  });
+
   it('ignores unsupported extensions and sorts files by their after path, else before path', () => {
     const r = compareDirectories([ktr('b.ktr', 'B', 0), { name: 'notes.txt', content: 'x' }, ktr('z.KTR', 'Z', 0)],
       [ktr('a.ktr', 'Q', 9), ktr('b.ktr', 'B', 1), { name: 'c.kdb', content: '<connection><name>DB</name></connection>' }],

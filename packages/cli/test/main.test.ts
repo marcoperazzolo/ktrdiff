@@ -176,5 +176,20 @@ describe('directories', () => {
     const r = JSON.parse(cli('directory', 'b', 'a', '--format', 'json').stdout) as
       { files: { beforePath: string; status: string }[] };
     expect(r.files.map((f) => [f.beforePath, f.status])).toEqual([['a.ktr', 'unchanged'], ['sub/z.ktr', 'modified']]);
+    // --no-subfolders: only the top of each folder, the rest counted in a warning.
+    const top = JSON.parse(cli('directory', 'b', 'a', '--format', 'json', '--no-subfolders').stdout) as
+      { files: { beforePath: string }[]; warnings: { code: string; message: string }[] };
+    expect(top.files.map((f) => f.beforePath)).toEqual(['a.ktr']);
+    expect(top.warnings).toEqual([{ code: 'subfolders_excluded', message: '2 file(s) in subfolders left out' }]);
+  });
+
+  it('a same-named file moved to another folder is MOVED when identical and fails --fail-on any', () => {
+    mkdirSync(join(cwd, 'b', 'one'), { recursive: true });
+    mkdirSync(join(cwd, 'a', 'backup'), { recursive: true });
+    cpSync(pair(RENAMED)[0], join(cwd, 'b', 'one', 'flow.ktr'));
+    cpSync(pair(RENAMED)[0], join(cwd, 'a', 'backup', 'flow.ktr'));
+    const r = cli('directory', 'b', 'a');
+    expect(r.stdout).toMatch(/\nMOVED {2}one\/flow\.ktr/);
+    expect(cli('directory', 'b', 'a', '--fail-on', 'any').exit).toBe(1);
   });
 });

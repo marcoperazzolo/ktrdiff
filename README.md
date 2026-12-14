@@ -125,7 +125,10 @@ only hidden: `--mode advanced` shows it.
 - **Classifies** each change: functional, layout, metadata, configuration, potentially functional,
   unknown. Three modes filter only the presentation: **quick** (what matters to the data flow),
   **advanced** (everything) and **custom**.
-- **Folders**: pairs files by path, then unique name, then content (renamed files).
+- **Folders**: pairs files by path, then a unique name in another folder when the content is
+  identical (moved files), then identical content under another name (renamed files); an edited
+  file found in another folder is a removal and an addition. `--no-subfolders` compares only the
+  top of each folder.
 - **Safe by construction**: its own XML tokenizer (no DTD, no external entities, size and depth
   limits); nothing in a document is executed, expanded or contacted (no SQL, scripts, connections
   or variables); passwords and other secrets are redacted in every output. See

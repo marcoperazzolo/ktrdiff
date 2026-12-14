@@ -23,6 +23,8 @@ export interface CompareOptions {
   verbose: boolean;
   /** auto | always | never: ANSI colours in text reports printed on stdout. */
   color?: string;
+  /** directory: false (--no-subfolders) compares only the files at the top of each folder. */
+  subfolders?: boolean;
 }
 
 export interface ParsedCommand<T> {
@@ -48,6 +50,7 @@ const COMPARE_OPTIONS = {
   'pentaho-version': { type: 'string' },
   'verbose': { type: 'boolean' },
   'color': { type: 'string' },
+  'no-subfolders': { type: 'boolean' },
   'help': { type: 'boolean', short: 'h' },
   'version': { type: 'boolean', short: 'V' },
 } as const;
@@ -91,6 +94,7 @@ export function parseCompareArgs(args: readonly string[]): ParsedCommand<Compare
   if (v['fail-on'] !== undefined) options.failOn = v['fail-on'];
   if (v['pentaho-version'] !== undefined) options.pentahoVersion = v['pentaho-version'];
   if (v.color !== undefined) options.color = v.color;
+  if (v['no-subfolders'] === true) options.subfolders = false;
   const sql = negatable(tokens, 'ignore-sql-formatting');
   if (sql !== undefined) options.ignoreSqlFormatting = sql;
   const script = negatable(tokens, 'ignore-script-whitespace');

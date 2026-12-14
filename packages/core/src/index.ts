@@ -1,7 +1,7 @@
 // Public API of @ktrdiff/core. Filled in step by step while porting the v0.2.0 Java engine.
 
 import type { DocumentInput } from './engine/diff-engine.ts';
-import { DirectoryDiffEngine, type DirectoryResult } from './engine/directory-engine.ts';
+import { DirectoryDiffEngine, type DirectoryOptions, type DirectoryResult } from './engine/directory-engine.ts';
 import { defaultConfig, type DiffConfig } from './profile/diff-config.ts';
 import type { TransformationModel } from './model/document.ts';
 import { parseDocumentRoot } from './parser/document-parser.ts';
@@ -9,7 +9,7 @@ import { parseTransformationRoot } from './parser/ktr-parser.ts';
 import { parseXmlBytes, parseXmlString } from './xml/secure-xml.ts';
 import type { XmlNode } from './xml/xml-node.ts';
 
-export const CORE_VERSION = '0.3.1-dev';
+export const CORE_VERSION = '0.4.0-dev';
 
 
 /** The part of DiffConfig the parsers read (DiffConfig itself arrives in step F1). */
@@ -65,7 +65,7 @@ export {
   DirectoryInputError, isSupportedPath, MAX_FILES, normalizePath,
 } from './engine/directory-engine.ts';
 export { DirectoryDiffEngine };
-export type { DirectoryResult, FileDiff, FileMethod, FileStatus } from './engine/directory-engine.ts';
+export type { DirectoryOptions, DirectoryResult, FileDiff, FileMethod, FileStatus } from './engine/directory-engine.ts';
 export { renderDirectoryJson } from './render/directory-json.ts';
 export { summarizeChanges } from './engine/summary.ts';
 export { isTextBodyChange } from './model/change.ts';
@@ -77,6 +77,6 @@ const DEFAULT_DIRECTORY_ENGINE = new DirectoryDiffEngine();
 
 /** Compares two folders given as flat lists; each input's `name` is its relative path. */
 export function compareDirectories(before: readonly DocumentInput[], after: readonly DocumentInput[],
-  config?: DiffConfig): DirectoryResult {
-  return DEFAULT_DIRECTORY_ENGINE.compare(before, after, config ?? defaultConfig());
+  config?: DiffConfig, options?: DirectoryOptions): DirectoryResult {
+  return DEFAULT_DIRECTORY_ENGINE.compare(before, after, config ?? defaultConfig(), options);
 }

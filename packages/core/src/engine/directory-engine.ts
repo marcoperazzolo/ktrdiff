@@ -1,6 +1,11 @@
 // it.ktrdiff.core.engine.DirectoryDiffEngine — transport-independent, in-memory directory
-// comparison. Paths are labels, never opened here. Matching: relative path, unique basename,
-// unique semantic content. Ambiguous renames stay additions/removals with a warning.
+// comparison. Paths are labels, never opened here. Matching: relative path, then a unique file
+// name in another folder with identical content (moved, D9), then unique identical content under
+// another name (renamed). Ambiguous renames stay additions/removals with a warning.
+//
+//   one/flow.ktr ─ same name, same content ──▶ two/flow.ktr       moved
+//   one/flow.ktr ─ same name, edited ─────────▶ two/flow.ktr       removed + added
+//   old.ktr      ─ other name, same content ──▶ new.ktr            renamed
 
 import { changeSet, hasErrors, type ChangeSet } from '../model/change-set.ts';
 import { TransformationModel } from '../model/document.ts';
@@ -22,7 +27,7 @@ import { summarizeChanges, type ChangeSummary } from './summary.ts';
 
 export const MAX_FILES = 1000;
 
-export type FileStatus = 'added' | 'removed' | 'renamed' | 'modified' | 'unchanged' | 'error';
+export type FileStatus = 'added' | 'removed' | 'renamed' | 'moved' | 'modified' | 'unchanged' | 'error';
 export type FileMethod = 'path' | 'basename' | 'semantic' | 'unmatched';
 
 export interface FileDiff {
@@ -41,6 +46,12 @@ type PendingFile = Omit<FileDiff, 'summary'>;
 export interface DirectoryResult {
   readonly files: readonly FileDiff[];
   readonly warnings: readonly DiffWarning[];
+}
+
+/** How a folder is read. */
+export interface DirectoryOptions {
+  /** false: only the files at the top of each folder; those in subfolders are left out, counted in a warning. */
+  readonly subfolders?: boolean;
 }
 
 /** Rejected directory input (Java IllegalArgumentException): the whole comparison is refused. */
@@ -91,17 +102,25 @@ export class DirectoryDiffEngine {
   }
 
   /** `name` of every input is its relative path; unsupported extensions are ignored. */
-  compare(before: readonly DocumentInput[], after: readonly DocumentInput[], config: DiffConfig): DirectoryResult {
+  compare(before: readonly DocumentInput[], after: readonly DocumentInput[], config: DiffConfig,
+    options: DirectoryOptions = {}): DirectoryResult {
     const b = validate(before, config);
     const a = validate(after, config);
     const files: PendingFile[] = [];
     const warnings: DiffWarning[] = [];
+    if (options.subfolders === false) {
+      // The message starts with the count: the web app reads it from there.
+      const left = topLevelOnly(b) + topLevelOnly(a);
+      if (left > 0) warnings.push(diffWarning('subfolders_excluded', left + ' file(s) in subfolders left out'));
+    }
     for (const path of [...b.keys()]) if (a.has(path)) this.pair(path, path, 'path', b, a, config, files);
-    // A unique same-named file moved to another directory is paired even if edited.
-    this.pairUnique(b, a, basename, 'basename', config, files);
     const signatures = new Map<string, string | null>();
     for (const [path, input] of b) signatures.set('b:' + path, signature(input, config));
     for (const [path, input] of a) signatures.set('a:' + path, signature(input, config));
+    // A unique same-named file in another folder pairs only when its content is identical (D9):
+    // an edited one is a removal and an addition, as the owner wants for files moved to backup/.
+    this.pairUnique(b, a, basename, 'basename', config, files,
+      (bp, ap) => signatures.get('b:' + bp) != null && signatures.get('b:' + bp) === signatures.get('a:' + ap));
     const bg = groups(b, (path) => signatures.get('b:' + path) ?? null);
     const ag = groups(a, (path) => signatures.get('a:' + path) ?? null);
     for (const [key, bPaths] of bg) {
@@ -137,12 +156,12 @@ export class DirectoryDiffEngine {
   }
 
   private pairUnique(b: Side, a: Side, key: (path: string) => string, method: FileMethod,
-    config: DiffConfig, files: PendingFile[]): void {
+    config: DiffConfig, files: PendingFile[], accept: (bp: string, ap: string) => boolean): void {
     const bg = groups(b, key);
     const ag = groups(a, key);
     for (const [k, bPaths] of bg) {
       const aPaths = ag.get(k);
-      if (aPaths !== undefined && bPaths.length === 1 && aPaths.length === 1) {
+      if (aPaths !== undefined && bPaths.length === 1 && aPaths.length === 1 && accept(bPaths[0]!, aPaths[0]!)) {
         this.pair(bPaths[0]!, aPaths[0]!, method, b, a, config, files);
       }
     }
@@ -155,7 +174,8 @@ export class DirectoryDiffEngine {
     b.delete(bp);
     a.delete(ap);
     const cs = this.engine.compareInputs(beforeInput, afterInput, config);
-    const status: FileStatus = hasErrors(cs) ? 'error' : bp !== ap ? 'renamed'
+    // Another path: moved when only the folder changed, renamed when the file name did.
+    const status: FileStatus = hasErrors(cs) ? 'error' : bp !== ap ? (basename(bp) === basename(ap) ? 'moved' : 'renamed')
       : cs.changes.length === 0 ? 'unchanged' : 'modified';
     files.push(fileDiff(bp, ap, status, method, cs));
   }
@@ -171,6 +191,13 @@ function groups(inputs: Side, key: (path: string) => string | null): Map<string,
     else list.push(path);
   }
   return result;
+}
+
+/** Leaves only the files at the top of the folder; returns how many were in subfolders. */
+function topLevelOnly(side: Side): number {
+  let left = 0;
+  for (const path of [...side.keys()]) if (path.includes('/')) { side.delete(path); left++; }
+  return left;
 }
 
 function validate(inputs: readonly DocumentInput[], config: DiffConfig): Side {

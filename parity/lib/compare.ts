@@ -127,7 +127,56 @@ export const JSON_TRANSFORMS: readonly JsonTransform[] = [
     apply: (value) => mapChanges(value, (c) =>
       TEXT_BODY_CHANGES.has(`${String(c['kind'])}/${String(c['property'])}`) ? { ...c, before: null, after: null } : c),
   },
+  {
+    // D9: a same-named file in another folder: Java paired it as renamed even if edited; TypeScript
+    // pairs it as moved only when identical, else lists a removal and an addition.
+    id: 'D9',
+    outputs: ['directory.advanced.json', 'directory.quick.json'],
+    apply: movedFiles,
+  },
 ];
+
+const base = (path: Json | undefined) => (typeof path === 'string' ? path.substring(path.lastIndexOf('/') + 1) : null);
+
+/**
+ * D9 on either side: every same-named file found in another folder becomes one entry
+ * `{ beforePath, afterPath, status: 'moved' }` without its comparison, whether it was paired
+ * (Java's renamed, TypeScript's moved) or listed apart (TypeScript's removed + added, a name unique
+ * on each side); the summary is counted again from the entries.
+ *
+ *   Java   one/flow.ktr → two/flow.ktr  renamed            ┐
+ *   TS     one/flow.ktr  removed  +  two/flow.ktr  added   ├─▶ one/flow.ktr → two/flow.ktr  moved
+ *   TS     one/flow.ktr → two/flow.ktr  moved              ┘
+ */
+function movedFiles(value: Json): Json {
+  if (!isObject(value) || !Array.isArray(value['files']) || !isObject(value['summary'])) return value;
+  const files = value['files'].filter(isObject);
+  const moved = (f: { [key: string]: Json }) => typeof f['beforePath'] === 'string' && typeof f['afterPath'] === 'string'
+    && f['beforePath'] !== f['afterPath'] && base(f['beforePath']) === base(f['afterPath']);
+  const alone = (status: string, side: 'beforePath' | 'afterPath') => {
+    const byName = new Map<string, { [key: string]: Json }[]>();
+    for (const f of files) if (f['status'] === status) { const n = base(f[side])!; byName.set(n, [...(byName.get(n) ?? []), f]); }
+    return byName;
+  };
+  const removed = alone('removed', 'beforePath'), added = alone('added', 'afterPath');
+  const out: { [key: string]: Json }[] = [], skip = new Set<{ [key: string]: Json }>();
+  for (const f of files) {
+    if (skip.has(f)) continue;
+    if (moved(f)) { out.push({ beforePath: f['beforePath']!, afterPath: f['afterPath']!, status: 'moved' }); continue; }
+    const name = f['status'] === 'removed' ? base(f['beforePath']) : null;
+    const pair = name !== null && removed.get(name)?.length === 1 ? added.get(name) : undefined;
+    if (pair?.length === 1) {
+      skip.add(pair[0]!);
+      out.push({ beforePath: f['beforePath']!, afterPath: pair[0]!['afterPath']!, status: 'moved' });
+      continue;
+    }
+    out.push(f);
+  }
+  out.sort((x, y) => String(x['afterPath'] ?? x['beforePath']).localeCompare(String(y['afterPath'] ?? y['beforePath'])));
+  const summary: { [key: string]: Json } = {};
+  for (const f of out) summary[String(f['status'])] = ((summary[String(f['status'])] as number | undefined) ?? 0) + 1;
+  return { ...value, summary, files: out };
+}
 
 const TEXT_BODY_CHANGES = new Set(['sql_changed/query', 'sql_changed/formatting', 'script_changed/source', 'script_changed/whitespace']);
 

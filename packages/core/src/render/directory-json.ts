@@ -7,7 +7,7 @@ import type { ChangeSummary, CountByAction } from '../engine/summary.ts';
 import type { DiffConfig } from '../profile/diff-config.ts';
 import { changeSetJson, type Json } from './json.ts';
 
-const STATUSES: readonly FileStatus[] = ['added', 'removed', 'renamed', 'modified', 'unchanged', 'error'];
+const STATUSES: readonly FileStatus[] = ['added', 'removed', 'renamed', 'moved', 'modified', 'unchanged', 'error'];
 
 export function renderDirectoryJson(result: DirectoryResult, config: DiffConfig): string {
   const summary: Record<string, Json> = {};

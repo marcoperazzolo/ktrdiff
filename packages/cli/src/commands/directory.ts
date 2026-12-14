@@ -1,4 +1,5 @@
-// KtrDiffCli.DirectoryCommand: recursive comparison of two folders of .ktr/.kjb/.kdb documents.
+// KtrDiffCli.DirectoryCommand: recursive comparison of two folders of .ktr/.kjb/.kdb documents
+// (only their top level with --no-subfolders).
 
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -15,7 +16,7 @@ export function runDirectory(before: string, after: string, options: CompareOpti
   try {
     const config = buildConfig(options, io);
     const result = compareDirectories(readDirectory(resolve(io.cwd, before), before),
-      readDirectory(resolve(io.cwd, after), after), config);
+      readDirectory(resolve(io.cwd, after), after), config, { subfolders: options.subfolders !== false });
     const color = parseColorMode(options.color);
     const format = options.format.toLowerCase();
     let rendered: string;
@@ -32,7 +33,7 @@ export function runDirectory(before: string, after: string, options: CompareOpti
         // Java maps any non-zero failOnExit (including 2 for an unknown value) to 1 here.
         if (failOnExit(f.changeSet, config, io) !== 0) return 1;
         if ((config.failOn === 'any' || config.failOn === 'functional')
-          && (f.status === 'added' || f.status === 'removed' || f.status === 'renamed')) return 1;
+          && (f.status === 'added' || f.status === 'removed' || f.status === 'renamed' || f.status === 'moved')) return 1;
       }
     }
     return 0;

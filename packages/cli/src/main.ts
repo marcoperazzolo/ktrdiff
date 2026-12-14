@@ -34,6 +34,7 @@ const COMPARE_OPTIONS_HELP = `Options:
   --verbose                    print progress details to stderr
   --color WHEN                 auto | always | never: colours in text reports (default: auto,
                                only on a terminal; NO_COLOR disables them)
+  --no-subfolders              directory: compare only the files at the top of each folder
   -h, --help                   show this help
 `;
 

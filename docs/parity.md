@@ -74,6 +74,7 @@ each limited to the outputs listed.
 | D6 | `git-install` writes `node "<absolute path of the CLI script>"` instead of `ktrdiff` (there is no installed `ktrdiff` launcher), and prints the `git config` lines POSIX-quoted | not recorded | — |
 | D7 | `duplicate_step_names` message: with two or more duplicated names they are listed in first-duplicate document order (Java joined a `HashSet`, so hash-bucket order; was B1) | none: identical with one duplicated name, and no fixture, probe or private case has more | `*.json`, text and HTML reports of such documents |
 | D8 | `sql_changed` and `script_changed` body changes (`query`, `formatting`, `source`, `whitespace`) carry the whole normalized before/after text in `before`/`after` (Java left them null), so the web app can show the text with its changed words; text and HTML reports still print only the changed lines | JSON: set `before`/`after` of those changes to null | `*.json` |
+| D9 | Directory: a same-named file in another folder pairs only when its content signature is identical (the one semantic file renames use), with the new status `moved`; an edited one is a removal and an addition (Java paired any unique same-named file as `renamed`). The JSON `summary` gains `moved`. Asked by the owner on 2026-12-14 (files moved to a `backup/` folder) | both sides: every same-named file in another folder (paired, or a lone removal and addition) becomes one `moved` entry without its comparison; the summary is counted again | `directory.*.json` |
 
 ## Java bugs found while porting (B-xx)
 
