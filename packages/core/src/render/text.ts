@@ -15,9 +15,24 @@ const registry = new AdapterRegistry();
 
 const str = (v: ChangeValue): string => javaValueOf(v);
 
-export function renderText(changeSet: ChangeSet, config: DiffConfig): string {
+/** The classifications with changes on one line: "6 functional, 1 layout (1 hidden by quick mode)". */
+export function summaryLine(changeSet: ChangeSet, config: DiffConfig): string {
+  const counts = [...classificationSummary(changeSet)].filter(([, n]) => n > 0)
+    .map(([cls, n]) => `${n} ${cls === 'potentially-functional' ? 'potentially functional' : cls}`);
+  const hidden = applyMode(changeSet, config).hidden.length;
+  return (counts.join(', ') || 'no changes') + (hidden > 0 ? ` (${hidden} hidden by ${config.mode} mode)` : '');
+}
+
+/** The console report; `brief` (a document of a folder) opens with one line instead of the summary table. */
+export function renderText(changeSet: ChangeSet, config: DiffConfig, brief = false): string {
   const filtered = applyMode(changeSet, config);
   const out: string[] = [];
+  if (brief && changeSet.errors.length === 0) {
+    out.push(summaryLine(changeSet, config), '\n\n');
+    renderWarnings(out, changeSet);
+    renderChanges(out, filtered);
+    return out.join('');
+  }
 
   const name = changeSet.metadata.get('afterTransformation')
     ?? changeSet.metadata.get('beforeTransformation') ?? '';
@@ -47,12 +62,19 @@ export function renderText(changeSet: ChangeSet, config: DiffConfig): string {
   }
   out.push('\n');
 
-  if (changeSet.warnings.length > 0) {
-    out.push('WARNINGS\n');
-    for (const w of changeSet.warnings) out.push('  [', str(w.code), '] ', str(w.message), '\n');
-    out.push('\n');
-  }
+  renderWarnings(out, changeSet);
+  renderChanges(out, filtered);
+  return out.join('');
+}
 
+function renderWarnings(out: string[], changeSet: ChangeSet): void {
+  if (changeSet.warnings.length === 0) return;
+  out.push('WARNINGS\n');
+  for (const w of changeSet.warnings) out.push('  [', str(w.code), '] ', str(w.message), '\n');
+  out.push('\n');
+}
+
+function renderChanges(out: string[], filtered: FilteredChangeSet): void {
   const visible = filtered.visible;
   renderStepLifecycle(out, visible);
   renderHops(out, visible);
@@ -62,7 +84,6 @@ export function renderText(changeSet: ChangeSet, config: DiffConfig): string {
   renderTransformation(out, visible);
   renderUnknown(out, visible);
   renderHiddenSummary(out, filtered);
-  return out.join('');
 }
 
 function renderStepLifecycle(out: string[], visible: readonly Change[]): void {

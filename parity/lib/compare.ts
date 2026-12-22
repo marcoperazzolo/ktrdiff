@@ -134,6 +134,16 @@ export const JSON_TRANSFORMS: readonly JsonTransform[] = [
     outputs: ['directory.advanced.json', 'directory.quick.json'],
     apply: movedFiles,
   },
+  {
+    // D10: the CLI says which tool wrote the report and whether --fail-on matched.
+    id: 'D10',
+    outputs: JSON_OUTPUTS,
+    apply: (value) => {
+      if (!isObject(value)) return value;
+      const { tool: _tool, gate: _gate, ...rest } = value;
+      return rest;
+    },
+  },
 ];
 
 const base = (path: Json | undefined) => (typeof path === 'string' ? path.substring(path.lastIndexOf('/') + 1) : null);

@@ -108,7 +108,7 @@ describe('exit codes and output', () => {
     expect(cli('compare', 'nope.ktr', pair(RENAMED)[1])).toMatchObject(
       { exit: 2, stderr: 'ktrdiff: file not found: nope.ktr\n' });
     expect(cli(...pair(RENAMED), '--format', 'pdf')).toMatchObject(
-      { exit: 2, stderr: 'ktrdiff: Unknown format: pdf (use text, json or html)\n' });
+      { exit: 2, stderr: 'ktrdiff: Unknown format: pdf (use text, json, html or junit)\n' });
     expect(cli('compare', pair(RENAMED)[0]).exit).toBe(2);
     expect(cli(pair(RENAMED)[0]).exit).toBe(2);
     expect(cli(...pair(RENAMED), '--no-such-option').exit).toBe(2);
@@ -159,7 +159,7 @@ describe('directories', () => {
   it('added/removed files fail --fail-on any; html and missing folders are exit 2', () => {
     expect(cli('directory', join(DIRS, 'before'), join(DIRS, 'after'), '--fail-on', 'any').exit).toBe(1);
     expect(cli('directory', join(DIRS, 'before'), join(DIRS, 'after'), '--format', 'html')).toMatchObject(
-      { exit: 2, stderr: 'ktrdiff: Directory output supports text or json\n' });
+      { exit: 2, stderr: 'ktrdiff: Directory output supports text, json or junit\n' });
     expect(cli('directory', 'nope', join(DIRS, 'after')).stderr).toBe('ktrdiff: Directory not found: nope\n');
   });
 

@@ -10,9 +10,14 @@ import { changeSetJson, type Json } from './json.ts';
 const STATUSES: readonly FileStatus[] = ['added', 'removed', 'renamed', 'moved', 'modified', 'unchanged', 'error'];
 
 export function renderDirectoryJson(result: DirectoryResult, config: DiffConfig): string {
+  return JSON.stringify(directoryJson(result, config), null, 2);
+}
+
+/** The JSON tree of a folder comparison; the CLI adds its own keys to it. */
+export function directoryJson(result: DirectoryResult, config: DiffConfig): Record<string, Json> {
   const summary: Record<string, Json> = {};
   for (const status of STATUSES) summary[status] = result.files.filter((f) => f.status === status).length;
-  const root: Record<string, Json> = {
+  return {
     schemaVersion: 1,
     scope: 'directory',
     summary,
@@ -26,7 +31,6 @@ export function renderDirectoryJson(result: DirectoryResult, config: DiffConfig)
       comparison: changeSetJson(f.changeSet, config),
     })),
   };
-  return JSON.stringify(root, null, 2);
 }
 
 function countsJson(c: CountByAction): Record<string, Json> {

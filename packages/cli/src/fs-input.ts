@@ -18,7 +18,7 @@ export function readDocument(path: string, pentahoVersion?: string): DocumentInp
 }
 
 /** Same aggregate cap as the Java CLI (not the configurable maxFileBytes). */
-const MAX_DIRECTORY_BYTES = 50 * 1024 * 1024;
+export const MAX_DIRECTORY_BYTES = 50 * 1024 * 1024;
 
 /**
  * DirectoryCommand.read: supported regular files below `directory` (symbolic links are neither

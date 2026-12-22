@@ -6,6 +6,7 @@ import { modeFromId, withInclude, type DiffConfig } from '@ktrdiff/core';
 import { loadConfig, loadConfigFile } from '../config-files.ts';
 import { resolve } from 'node:path';
 import { CliError, type CliIo } from '../io.ts';
+import { parseReportTarget, type Target } from '../reports.ts';
 
 export interface CompareOptions {
   mode?: string;
@@ -23,6 +24,8 @@ export interface CompareOptions {
   verbose: boolean;
   /** auto | always | never: ANSI colours in text reports printed on stdout. */
   color?: string;
+  /** --report FORMAT=FILE, any number: files written besides the main output. */
+  reports: Target[];
   /** directory: false (--no-subfolders) compares only the files at the top of each folder. */
   subfolders?: boolean;
 }
@@ -37,6 +40,7 @@ const COMPARE_OPTIONS = {
   'mode': { type: 'string' },
   'format': { type: 'string' },
   'output': { type: 'string' },
+  'report': { type: 'string', multiple: true },
   'config': { type: 'string' },
   'ignore-layout': { type: 'boolean' },
   'include-layout': { type: 'boolean' },
@@ -87,6 +91,7 @@ export function parseCompareArgs(args: readonly string[]): ParsedCommand<Compare
     showXmlPaths: v['show-xml-paths'] === true,
     showRaw: v['show-raw'] === true,
     verbose: v.verbose === true,
+    reports: (v.report ?? []).map(parseReportTarget),
   };
   if (v.mode !== undefined) options.mode = v.mode;
   if (v.output !== undefined) options.output = v.output;

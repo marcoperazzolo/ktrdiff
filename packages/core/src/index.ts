@@ -9,7 +9,7 @@ import { parseTransformationRoot } from './parser/ktr-parser.ts';
 import { parseXmlBytes, parseXmlString } from './xml/secure-xml.ts';
 import type { XmlNode } from './xml/xml-node.ts';
 
-export const CORE_VERSION = '0.4.0-dev';
+export const CORE_VERSION = '0.5.0';
 
 
 /** The part of DiffConfig the parsers read (DiffConfig itself arrives in step F1). */
@@ -59,14 +59,15 @@ export { diffErrorToString } from './model/errors.ts';
 export { sameStepType } from './match/step-type-aliases.ts';
 export { ParseError } from './xml/parse-error.ts';
 export { XmlNode } from './xml/xml-node.ts';
-export { renderText } from './render/text.ts';
+export { renderText, summaryLine } from './render/text.ts';
 export { renderHtml } from './render/html.ts';
 export {
   DirectoryInputError, isSupportedPath, MAX_FILES, normalizePath,
 } from './engine/directory-engine.ts';
 export { DirectoryDiffEngine };
 export type { DirectoryOptions, DirectoryResult, FileDiff, FileMethod, FileStatus } from './engine/directory-engine.ts';
-export { renderDirectoryJson } from './render/directory-json.ts';
+export { directoryJson, renderDirectoryJson } from './render/directory-json.ts';
+export { changeSetJson, type Json } from './render/json.ts';
 export { summarizeChanges } from './engine/summary.ts';
 export { isTextBodyChange } from './model/change.ts';
 export { alignLines, wordDiff } from './adapters/word-diff.ts';

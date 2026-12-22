@@ -1,60 +1,65 @@
-// KtrDiffCli.DirectoryCommand: recursive comparison of two folders of .ktr/.kjb/.kdb documents
-// (only their top level with --no-subfolders).
+// Recursive comparison of two folders of .ktr/.kjb/.kdb documents (only their top level with
+// --no-subfolders), read from disk or from two Git revisions (git.ts).
 
-import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-  compareDirectories, DirectoryInputError, renderDirectoryJson, renderText, type DiffConfig, type DirectoryResult,
+  compareDirectories, directoryJson, renderText, type DiffConfig, type DirectoryResult, type DocumentInput, type FileDiff,
 } from '@ktrdiff/core';
 import { readDirectory } from '../fs-input.ts';
-import { colorizeReport, parseColorMode, useColor } from '../color.ts';
-import { CliError, isFsError, type CliIo } from '../io.ts';
-import { failOnExit } from './compare.ts';
+import type { CliIo } from '../io.ts';
+import { checkOptions, emit, guarded, type Format } from '../reports.ts';
+import { documentCase, gateMatches } from './compare.ts';
 import { buildConfig, type CompareOptions } from './options.ts';
 
+const FORMATS: readonly Format[] = ['text', 'json', 'junit'];
+const unsupported = (): string => 'Directory output supports text, json or junit';
+/** Statuses in reading order, as the web page lists them. */
+const ORDER = ['error', 'added', 'removed', 'renamed', 'moved', 'modified', 'unchanged'] as const;
+
 export function runDirectory(before: string, after: string, options: CompareOptions, io: CliIo): number {
-  try {
+  return guarded(options, io, () => {
     const config = buildConfig(options, io);
-    const result = compareDirectories(readDirectory(resolve(io.cwd, before), before),
-      readDirectory(resolve(io.cwd, after), after), config, { subfolders: options.subfolders !== false });
-    const color = parseColorMode(options.color);
-    const format = options.format.toLowerCase();
-    let rendered: string;
-    if (format === 'json') rendered = renderDirectoryJson(result, config);
-    else if (format === 'text') rendered = renderDirectoryText(result, config);
-    else throw new CliError('Directory output supports text or json');
-    if (options.output === undefined) {
-      io.stdout((format === 'text' && useColor(color, io.colorTerminal) ? colorizeReport(rendered) : rendered) + '\n');
-    }
-    else writeFileSync(resolve(io.cwd, options.output), rendered, 'utf8');
-    if (result.files.some((f) => f.changeSet.errors.length > 0)) return 2;
-    if (config.failOn !== 'none') {
-      for (const f of result.files) {
-        // Java maps any non-zero failOnExit (including 2 for an unknown value) to 1 here.
-        if (failOnExit(f.changeSet, config, io) !== 0) return 1;
-        if ((config.failOn === 'any' || config.failOn === 'functional')
-          && (f.status === 'added' || f.status === 'removed' || f.status === 'renamed' || f.status === 'moved')) return 1;
-      }
-    }
-    return 0;
-  } catch (e) {
-    if (e instanceof CliError || e instanceof DirectoryInputError || isFsError(e)) {
-      io.stderr('ktrdiff: ' + e.message + '\n');
-      return 2;
-    }
-    throw e;
-  }
+    checkOptions(options, config, FORMATS, unsupported);
+    return compareFolders(readDirectory(resolve(io.cwd, before), before), readDirectory(resolve(io.cwd, after), after),
+      options, config, io);
+  });
 }
 
+export function compareFolders(before: DocumentInput[], after: DocumentInput[], options: CompareOptions,
+  config: DiffConfig, io: CliIo): number {
+  const result = compareDirectories(before, after, config, { subfolders: options.subfolders !== false });
+  return emit({
+    failed: result.files.some((f) => fileFails(f, config)),
+    errors: result.files.some((f) => f.changeSet.errors.length > 0),
+    formats: FORMATS, unsupported,
+    text: () => renderDirectoryText(result, config),
+    html: () => { throw new Error('unreachable: rejected by checkOptions'); },
+    json: () => directoryJson(result, config),
+    cases: () => result.files.map((f) => documentCase(shownPath(f, ' → '), f.changeSet, fileFails(f, config), config,
+      f.status === 'unchanged' || f.status === 'modified' ? '' : f.status)),
+  }, options, config, io);
+}
+
+/** A file that appeared, disappeared or changed place is a functional change of the folder. */
+function fileFails(f: FileDiff, config: DiffConfig): boolean {
+  const failOn = config.failOn.toLowerCase();
+  return gateMatches(f.changeSet, config)
+    || ((failOn === 'any' || failOn === 'functional') && ['added', 'removed', 'renamed', 'moved'].includes(f.status));
+}
+
+const shownPath = (f: FileDiff, arrow: string): string =>
+  f.beforePath !== null && f.afterPath !== null && f.beforePath !== f.afterPath
+    ? f.beforePath + arrow + f.afterPath : f.afterPath ?? f.beforePath ?? '';
+
+/** The counts first, then each file that is not the same; unchanged files are only counted. */
 function renderDirectoryText(result: DirectoryResult, config: DiffConfig): string {
-  let text = 'KTRDiff directory comparison\n';
+  const counts = ORDER.map((status) => [status, result.files.filter((f) => f.status === status).length] as const)
+    .filter(([, n]) => n > 0).map(([status, n]) => `${n} ${status}`);
+  let text = 'KTRDiff directory comparison\n' + (counts.join(', ') || 'no documents') + '\n';
   for (const file of result.files) {
-    const renamed = file.beforePath !== null && file.afterPath !== null && file.beforePath !== file.afterPath;
-    text += '\n' + file.status.toUpperCase() + '  ' + (file.beforePath ?? '')
-      + (renamed ? ' -> ' : '')
-      + (file.beforePath === null || file.beforePath !== file.afterPath ? file.afterPath ?? '' : '')
-      + '\n' + renderText(file.changeSet, config);
+    if (file.status === 'unchanged') continue;
+    text += '\n' + file.status.toUpperCase() + '  ' + shownPath(file, ' -> ') + '\n' + renderText(file.changeSet, config, true);
   }
   for (const w of result.warnings) text += 'WARNING: ' + w.message + '\n';
-  return text;
+  return text.trimEnd();
 }

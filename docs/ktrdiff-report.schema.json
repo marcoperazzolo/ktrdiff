@@ -1,0 +1,1163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KTRDiff report",
+  "description": "What `ktrdiff --format json` and `--report json=FILE` write. Within schemaVersion 1 keys are only added, never renamed or removed: ignore the ones you do not know.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/file"
+    },
+    {
+      "$ref": "#/$defs/folder"
+    },
+    {
+      "$ref": "#/$defs/inputError"
+    }
+  ],
+  "$defs": {
+    "file": {
+      "type": "object",
+      "description": "Two documents compared.",
+      "required": [
+        "schemaVersion",
+        "tool",
+        "gate",
+        "mode",
+        "result",
+        "summary",
+        "hidden",
+        "metadata",
+        "graph",
+        "changes",
+        "hiddenChanges",
+        "warnings",
+        "errors",
+        "matchingDecisions"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "tool": {
+          "$ref": "#/$defs/tool"
+        },
+        "gate": {
+          "$ref": "#/$defs/gate"
+        },
+        "mode": {
+          "enum": [
+            "quick",
+            "advanced",
+            "custom"
+          ]
+        },
+        "result": {
+          "enum": [
+            "unchanged",
+            "changed",
+            "error"
+          ]
+        },
+        "summary": {
+          "$ref": "#/$defs/counts"
+        },
+        "hidden": {
+          "type": "object",
+          "description": "Changes the mode leaves out of `changes`: they are in `hiddenChanges`.",
+          "required": [
+            "count",
+            "byClassification"
+          ],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "byClassification": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "graph": {
+          "type": "object",
+          "required": [
+            "steps",
+            "hops"
+          ],
+          "properties": {
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "logicalId",
+                  "beforeName",
+                  "afterName",
+                  "type",
+                  "beforeX",
+                  "beforeY",
+                  "afterX",
+                  "afterY",
+                  "status",
+                  "adapter",
+                  "changeCount"
+                ],
+                "properties": {
+                  "logicalId": {
+                    "type": "string"
+                  },
+                  "beforeName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "afterName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "type": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "beforeX": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "beforeY": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "afterX": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "afterY": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "adapter": {
+                    "type": "string"
+                  },
+                  "changeCount": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "hops": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "fromLogicalId",
+                  "toLogicalId",
+                  "fromName",
+                  "toName",
+                  "status",
+                  "enabled"
+                ],
+                "properties": {
+                  "fromLogicalId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "toLogicalId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "fromName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "toName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/change"
+          }
+        },
+        "hiddenChanges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/change"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/warning"
+          }
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/error"
+          }
+        },
+        "matchingDecisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "before",
+              "after",
+              "method",
+              "score",
+              "detail"
+            ],
+            "properties": {
+              "before": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "after": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "method": {
+                "type": "string"
+              },
+              "score": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "detail": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "folder": {
+      "type": "object",
+      "description": "Two folders, or two Git revisions, compared.",
+      "required": [
+        "schemaVersion",
+        "tool",
+        "gate",
+        "scope",
+        "summary",
+        "warnings",
+        "files"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "tool": {
+          "$ref": "#/$defs/tool"
+        },
+        "gate": {
+          "$ref": "#/$defs/gate"
+        },
+        "scope": {
+          "const": "directory"
+        },
+        "summary": {
+          "type": "object",
+          "description": "Files by status.",
+          "required": [
+            "added",
+            "removed",
+            "renamed",
+            "moved",
+            "modified",
+            "unchanged",
+            "error"
+          ],
+          "properties": {
+            "added": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "removed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "renamed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "moved": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "modified": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unchanged": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "error": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/warning"
+          }
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "beforePath",
+              "afterPath",
+              "status",
+              "method",
+              "summary",
+              "comparison"
+            ],
+            "properties": {
+              "beforePath": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "afterPath": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "enum": [
+                  "added",
+                  "removed",
+                  "renamed",
+                  "moved",
+                  "modified",
+                  "unchanged",
+                  "error"
+                ]
+              },
+              "method": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "object",
+                "description": "Visible changes of the file, by what they touch.",
+                "required": [
+                  "steps",
+                  "hops",
+                  "notes",
+                  "connections",
+                  "document",
+                  "other",
+                  "total"
+                ],
+                "properties": {
+                  "steps": {
+                    "type": "object",
+                    "required": [
+                      "added",
+                      "removed",
+                      "renamed",
+                      "modified"
+                    ],
+                    "properties": {
+                      "added": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "removed": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "renamed": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "modified": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "hops": {
+                    "type": "object",
+                    "required": [
+                      "added",
+                      "removed",
+                      "renamed",
+                      "modified"
+                    ],
+                    "properties": {
+                      "added": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "removed": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "renamed": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "modified": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "notes": {
+                    "type": "object",
+                    "required": [
+                      "added",
+                      "removed",
+                      "renamed",
+                      "modified"
+                    ],
+                    "properties": {
+                      "added": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "removed": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "renamed": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "modified": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "connections": {
+                    "type": "object",
+                    "required": [
+                      "added",
+                      "removed",
+                      "renamed",
+                      "modified"
+                    ],
+                    "properties": {
+                      "added": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "removed": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "renamed": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "modified": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "document": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "other": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false
+              },
+              "comparison": {
+                "$ref": "#/$defs/comparison"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "inputError": {
+      "type": "object",
+      "description": "Nothing was compared: a missing file, a wrong option, an unreadable configuration (exit code 2).",
+      "required": [
+        "schemaVersion",
+        "tool",
+        "gate",
+        "result",
+        "errors"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "tool": {
+          "$ref": "#/$defs/tool"
+        },
+        "gate": {
+          "$ref": "#/$defs/gate"
+        },
+        "result": {
+          "const": "error"
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/error"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "tool": {
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "const": "ktrdiff"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "gate": {
+      "type": "object",
+      "description": "What a build needs: the --fail-on asked for, whether it matched, the exit code of the process.",
+      "required": [
+        "failOn",
+        "failed",
+        "exitCode"
+      ],
+      "properties": {
+        "failOn": {
+          "enum": [
+            "none",
+            "any",
+            "functional",
+            "unknown"
+          ]
+        },
+        "failed": {
+          "type": "boolean"
+        },
+        "exitCode": {
+          "enum": [
+            0,
+            1,
+            2
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "warning": {
+      "type": "object",
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "side"
+      ],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "side": {
+          "enum": [
+            "before",
+            "after",
+            null
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "counts": {
+      "type": "object",
+      "description": "Every detected change, by classification, the ones hidden by the mode included.",
+      "required": [
+        "functional",
+        "layout",
+        "metadata",
+        "configuration",
+        "potentiallyFunctional",
+        "unknown"
+      ],
+      "properties": {
+        "functional": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "layout": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "metadata": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "configuration": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "potentiallyFunctional": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "change": {
+      "type": "object",
+      "required": [
+        "id",
+        "logicalId",
+        "kind",
+        "classification",
+        "entity",
+        "stepType",
+        "stepName",
+        "beforeName",
+        "afterName",
+        "fromStep",
+        "toStep",
+        "section",
+        "field",
+        "property",
+        "before",
+        "after",
+        "addedFragments",
+        "removedFragments",
+        "volatile"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "logicalId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "description": "step_added, field_changed, sql_changed…: what happened. New kinds may be added."
+        },
+        "classification": {
+          "enum": [
+            "functional",
+            "layout",
+            "metadata",
+            "configuration",
+            "potentially-functional",
+            "unknown"
+          ]
+        },
+        "entity": {
+          "enum": [
+            "transformation",
+            "step",
+            "hop",
+            "note",
+            "connection",
+            "xml"
+          ]
+        },
+        "stepType": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stepName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "beforeName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "afterName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fromStep": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "toStep": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "field": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "property": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "before": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ],
+          "description": "Secrets are always [REDACTED]."
+        },
+        "after": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "addedFragments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "removedFragments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "volatile": {
+          "type": "boolean",
+          "description": "Rewritten by Spoon on every save: never matches --fail-on any."
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "sourceXmlPath": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rawDiff": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "comparison": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "mode",
+        "result",
+        "summary",
+        "hidden",
+        "metadata",
+        "graph",
+        "changes",
+        "hiddenChanges",
+        "warnings",
+        "errors",
+        "matchingDecisions"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "mode": {
+          "enum": [
+            "quick",
+            "advanced",
+            "custom"
+          ]
+        },
+        "result": {
+          "enum": [
+            "unchanged",
+            "changed",
+            "error"
+          ]
+        },
+        "summary": {
+          "$ref": "#/$defs/counts"
+        },
+        "hidden": {
+          "type": "object",
+          "description": "Changes the mode leaves out of `changes`: they are in `hiddenChanges`.",
+          "required": [
+            "count",
+            "byClassification"
+          ],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "byClassification": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "graph": {
+          "type": "object",
+          "required": [
+            "steps",
+            "hops"
+          ],
+          "properties": {
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "logicalId",
+                  "beforeName",
+                  "afterName",
+                  "type",
+                  "beforeX",
+                  "beforeY",
+                  "afterX",
+                  "afterY",
+                  "status",
+                  "adapter",
+                  "changeCount"
+                ],
+                "properties": {
+                  "logicalId": {
+                    "type": "string"
+                  },
+                  "beforeName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "afterName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "type": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "beforeX": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "beforeY": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "afterX": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "afterY": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "adapter": {
+                    "type": "string"
+                  },
+                  "changeCount": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "hops": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "fromLogicalId",
+                  "toLogicalId",
+                  "fromName",
+                  "toName",
+                  "status",
+                  "enabled"
+                ],
+                "properties": {
+                  "fromLogicalId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "toLogicalId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "fromName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "toName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/change"
+          }
+        },
+        "hiddenChanges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/change"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/warning"
+          }
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/error"
+          }
+        },
+        "matchingDecisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "before",
+              "after",
+              "method",
+              "score",
+              "detail"
+            ],
+            "properties": {
+              "before": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "after": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "method": {
+                "type": "string"
+              },
+              "score": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "detail": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

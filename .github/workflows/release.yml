@@ -1,0 +1,70 @@
+# Makes the GitHub release of every new engine version, by itself:
+#
+#   push to main ──▶ version of packages/cli has no release yet? ──no──▶ nothing to do
+#                          │ yes
+#                          ▼
+#   verify + build ──▶ tag v<version>, text from CHANGELOG.md, ktrdiff.mjs to download
+#
+# A version with a suffix (0.5.0-dev) is marked as a pre-release.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    name: GitHub release of a new version
+    runs-on: ubuntu-latest
+    if: github.repository == 'marcoperazzolo/ktrdiff'
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Is this version already released?
+        id: version
+        run: |
+          version=$(node -p "require('./packages/cli/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "v$version is already released"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node 22
+        if: steps.version.outputs.new
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Verify and build
+        if: steps.version.outputs.new
+        run: npm ci && npm run verify && npm run check:ported
+
+      - name: Create the release
+        if: steps.version.outputs.new
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir assets
+          cp packages/cli/dist/ktrdiff.mjs docs/ktrdiff-report.schema.json assets/
+          (cd assets && sha256sum * > SHA256SUMS)
+          node scripts/release-notes.mjs > notes.md
+          cat >> notes.md <<'NOTES'
+
+          ---
+          **Download** `ktrdiff.mjs`, the whole tool in one file: it needs only Node 22 or later.
+          `node ktrdiff.mjs --help` lists the commands. `SHA256SUMS` holds the checksums.
+          NOTES
+          prerelease=""
+          case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "v$VERSION" assets/* --target "$GITHUB_SHA" --title "KTRDiff engine $VERSION" --notes-file notes.md $prerelease

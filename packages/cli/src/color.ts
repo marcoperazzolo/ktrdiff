@@ -45,12 +45,12 @@ function headingColor(heading: string): string {
 }
 
 const FILE_STATUS: Readonly<Record<string, string>> = {
-  ADDED: GREEN, REMOVED: RED, RENAMED: BLUE, MODIFIED: YELLOW, UNCHANGED: DIM, ERROR: RED,
+  ADDED: GREEN, REMOVED: RED, RENAMED: BLUE, MOVED: CYAN, MODIFIED: YELLOW, UNCHANGED: DIM, ERROR: RED,
 };
 
 function colorLine(line: string): string {
   // Directory report: `STATUS  path` introduces each file.
-  const file = /^(ADDED|REMOVED|RENAMED|MODIFIED|UNCHANGED|ERROR)( {2}.*)$/.exec(line);
+  const file = /^(ADDED|REMOVED|RENAMED|MOVED|MODIFIED|UNCHANGED|ERROR)( {2}.*)$/.exec(line);
   if (file) return paint(BOLD + ';' + FILE_STATUS[file[1]!], file[1]!) + paint(BOLD, file[2]!);
   if (/^[A-Z]{2,}(?: [A-Z]+)*(?: \(.*\))?$/.test(line)) {
     const color = headingColor(line);

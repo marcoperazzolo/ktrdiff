@@ -138,13 +138,9 @@ only hidden: `--mode advanced` shows it.
 
 ## Command line
 
-Build the single-file CLI (Node 22 or later, no `node_modules` needed to run it):
-
-```bash
-npm ci
-npm run build:cli          # writes packages/cli/dist/ktrdiff.mjs
-node packages/cli/dist/ktrdiff.mjs --help
-```
+Download `ktrdiff.mjs` from the [latest release](https://github.com/marcoperazzolo/ktrdiff/releases):
+the whole tool in one file, it needs only Node 22 or later. Or build it from here, with `npm ci` and
+`npm run build:cli` (it writes `packages/cli/dist/ktrdiff.mjs`).
 
 ```bash
 node ktrdiff.mjs before.ktr after.ktr                       # readable report
@@ -152,6 +148,7 @@ node ktrdiff.mjs before.ktr after.ktr --mode advanced       # every change, layo
 node ktrdiff.mjs before.ktr after.ktr --format html --output report.html
 node ktrdiff.mjs dir release-1.4/ release-1.5/ --format json --output changes.json
 node ktrdiff.mjs git HEAD~1 HEAD -- etl/load_orders.ktr     # two Git revisions of a file
+node ktrdiff.mjs git main HEAD -- etl/                      # or of a folder, or of everything
 ```
 
 Exit codes: `0` done, `1` when `--fail-on any|functional|unknown` matches, `2` on errors (missing
@@ -160,8 +157,9 @@ Git difftool and diff driver: [docs/git-integration.md](docs/git-integration.md)
 
 ## In a CI build (Jenkins)
 
-Compare the ETL folder of the branch with the one of `main`, keep the report, and mark the build
-unstable when the behaviour changes:
+Compare the ETL folder of the branch with the one of `main`, keep the reports, and mark the build
+unstable when the behaviour changes. One run writes them all: JUnit for the test page, JSON for
+scripts ([its schema](docs/ktrdiff-report.schema.json)), HTML to read:
 
 ```groovy
 pipeline {
@@ -169,19 +167,20 @@ pipeline {
   stages {
     stage('ETL changes') {
       steps {
-        sh 'git fetch origin main && git worktree add --force ../base origin/main'
-        catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
-          sh 'node tools/ktrdiff.mjs dir ../base/etl etl --format json --output ktrdiff.json --fail-on functional'
+        sh 'git fetch origin main'
+        catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE') {
+          sh '''node tools/ktrdiff.mjs git origin/main HEAD --fail-on functional \
+            --report junit=ktrdiff.xml --report json=ktrdiff.json --report html=ktrdiff.html -- etl/'''
         }
-        sh 'node tools/ktrdiff.mjs dir ../base/etl etl > ktrdiff.txt || true'
-        archiveArtifacts artifacts: 'ktrdiff.json, ktrdiff.txt'
+        junit testResults: 'ktrdiff.xml', allowEmptyResults: true
+        archiveArtifacts artifacts: 'ktrdiff.*'
       }
     }
   }
 }
 ```
 
-`tools/ktrdiff.mjs` is the built CLI, committed or downloaded once; it needs only Node 22. The
+`tools/ktrdiff.mjs` is the downloaded CLI, committed once; it needs only Node 22. The
 same works in GitHub Actions or GitLab CI.
 
 ## Development

@@ -20,8 +20,10 @@ export const VERSION: string = cliPackage.version;
 
 const COMPARE_OPTIONS_HELP = `Options:
   --mode MODE                  quick | advanced | custom (default: quick)
-  --format FORMAT              text | json | html (default: text)
+  --format FORMAT              text | json | html | junit (default: text; html: single files only)
   --output FILE                write the report to a file instead of stdout
+  --report FORMAT=FILE         also write the report to a file in another format; repeatable
+                               (a build prints the text and keeps json=... and junit=...)
   --config FILE                explicit .ktrdiff.yml configuration file
   --ignore-layout              hide layout changes (quick behaviour)
   --include-layout             show layout changes in custom mode
@@ -29,7 +31,7 @@ const COMPARE_OPTIONS_HELP = `Options:
   --[no-]ignore-script-whitespace  whitespace-only script changes are non-functional (default: false)
   --show-xml-paths             include XML paths in the output
   --show-raw                   include raw diffs in the output
-  --fail-on VALUE              any | functional | unknown: exit 1 when matched
+  --fail-on VALUE              none | any | functional | unknown: exit 1 when matched (default: none)
   --pentaho-version VERSION    declared PDI version of the inputs (e.g. 9.4.0.0-343)
   --verbose                    print progress details to stderr
   --color WHEN                 auto | always | never: colours in text reports (default: auto,
@@ -48,11 +50,14 @@ Commands:
   inspect FILE                 show the structure of one .ktr file
   validate FILE                check that a file is a parseable KTR document
   fixtures [--dir D] [--known-issues F] [--id ID]   run the golden fixture suite
-  git OLD NEW [-- PATH]        compare two files or two Git revisions of PATH (git difftool)
+  git OLD NEW [-- PATH]        compare two Git revisions: every document, a folder or one file
+                               (or two files, as git difftool calls it)
   git-diff PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE NEW-HEX NEW-MODE   Git external diff driver
   git-install [--apply-repo]   print (or apply to the current repository) the Git configuration
 
 ${COMPARE_OPTIONS_HELP}  -V, --version                print the version
+
+Exit codes: 0 completed, 1 --fail-on matched, 2 input or configuration error, 3 internal error.
 `;
 
 const usageError = (message: string): CliError => new CliError(message);

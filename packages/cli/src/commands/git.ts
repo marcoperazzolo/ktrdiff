@@ -5,10 +5,14 @@ import { execFileSync } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { resolve } from 'node:path';
-import { compareDocuments, DirectoryDiffEngine, type ChangeSet, type DocumentInput } from '@ktrdiff/core';
-import { isRegularFile, readDocument } from '../fs-input.ts';
-import { CliError, isFsError, type CliIo } from '../io.ts';
+import {
+  compareDocuments, DirectoryDiffEngine, isSupportedPath, MAX_FILES, type ChangeSet, type DocumentInput,
+} from '@ktrdiff/core';
+import { isRegularFile, MAX_DIRECTORY_BYTES, readDocument } from '../fs-input.ts';
+import { CliError, type CliIo } from '../io.ts';
+import { guarded } from '../reports.ts';
 import { report } from './compare.ts';
+import { compareFolders } from './directory.ts';
 import { buildConfig, type CompareOptions } from './options.ts';
 
 const ABSENT = '(absent)';
@@ -26,38 +30,78 @@ function gitInput(path: string, io: CliIo): DocumentInput {
   return statSync(absolute).size === 0 ? emptyGitInput() : readDocument(absolute);
 }
 
-/** `git OLD NEW [-- PATH]`: OLD/NEW are existing files or Git revisions of the last PATH. */
+/**
+ * `git OLD NEW [-- PATH]`: OLD/NEW are existing files, or Git revisions.
+ *
+ *   git v1 HEAD                    every Pentaho document of the two revisions, below the current folder
+ *   git v1 HEAD -- etl             the documents of one folder
+ *   git v1 HEAD -- etl/load.ktr    one document
+ *   git old.ktr new.ktr            two files (git difftool; an empty file is an absent side)
+ */
 export function runGit(oldRef: string, newRef: string, paths: readonly string[], options: CompareOptions,
   io: CliIo): number {
-  return guarded(io, () => {
+  return guarded(options, io, () => {
+    const isFile = (ref: string): boolean => ref === '/dev/null' || isRegularFile(resolve(io.cwd, ref));
+    const path = paths[paths.length - 1];
+    if (!isFile(oldRef) && !isFile(newRef) && (path === undefined || !isSupportedPath(path))) {
+      const config = buildConfig(options, io);
+      return compareFolders(revisionDocuments(oldRef, path, io), revisionDocuments(newRef, path, io), options, config, io);
+    }
     const resolveInput = (ref: string): DocumentInput => {
-      if (ref === '/dev/null') return emptyGitInput();
-      if (isRegularFile(resolve(io.cwd, ref))) return gitInput(ref, io);
-      if (paths.length === 0) {
+      if (isFile(ref)) return gitInput(ref, io);
+      if (path === undefined) {
         throw new CliError(`'${ref}' is not a file; to compare revisions pass the file: `
           + `ktrdiff git ${oldRef} ${newRef} -- path/to/file.ktr`);
       }
-      const relPath = paths[paths.length - 1]!;
-      if (ref.startsWith('-')) throw new CliError('Invalid Git revision');
-      // Validate the revision first: a bad ref is an error, a missing path is an empty side.
-      if (git(io, ['rev-parse', '--verify', '--end-of-options', ref + '^{tree}']) === null) {
-        throw new CliError('Invalid Git revision: ' + ref);
-      }
-      const entries = git(io, ['--literal-pathspecs', 'ls-tree', '--name-only', '-z', ref, '--', relPath]);
-      if (entries === null) throw new CliError('Cannot read Git tree: ' + ref);
-      if (entries.length === 0) return emptyGitInput();
-      const content = git(io, ['show', '--end-of-options', ref + ':' + relPath], true);
-      if (content === null) throw new CliError(`git show ${ref}:${relPath} failed`);
-      return { name: ref + ':' + relPath, content };
+      const entry = listRevision(ref, path, io)[0];
+      // A bad revision is an error (listRevision); a missing path is an empty side.
+      return entry === undefined ? emptyGitInput() : { name: ref + ':' + path, content: readBlobs([entry], io)[0]! };
     };
     return compareGit(resolveInput(oldRef), resolveInput(newRef), options, io);
+  });
+}
+
+interface Blob { path: string; sha: string; size: number }
+
+/** The files of a revision below `path` (or the current folder), named relative to the current folder. */
+function listRevision(ref: string, path: string | undefined, io: CliIo): Blob[] {
+  if (ref.startsWith('-')) throw new CliError('Invalid Git revision');
+  if (git(io, ['rev-parse', '--verify', '--end-of-options', ref + '^{tree}']) === null) throw new CliError('Invalid Git revision: ' + ref);
+  const listing = git(io, ['--literal-pathspecs', 'ls-tree', '-r', '-l', '-z', ref, '--', ...(path === undefined ? [] : [path])]);
+  if (listing === null) throw new CliError('Cannot read Git tree: ' + ref);
+  // <mode> blob <sha> <size>\t<path>\0, links (120000) and submodules (commit) left out as in a folder on disk.
+  return new TextDecoder().decode(listing).split('\0').flatMap((line) => {
+    const m = /^100\d+ blob ([0-9a-f]+) +(\d+)\t([\s\S]+)$/.exec(line);
+    return m ? [{ sha: m[1]!, size: Number(m[2]), path: m[3]! }] : [];
+  });
+}
+
+/** Every Pentaho document of a revision, with the limits of a folder on disk. */
+function revisionDocuments(ref: string, path: string | undefined, io: CliIo): DocumentInput[] {
+  const blobs = listRevision(ref, path, io).filter((b) => isSupportedPath(b.path));
+  if (blobs.length > MAX_FILES) throw new CliError('Too many Pentaho documents');
+  if (blobs.reduce((n, b) => n + b.size, 0) > MAX_DIRECTORY_BYTES) throw new CliError('Directory exceeds 50 MiB');
+  const contents = readBlobs(blobs, io);
+  return blobs.map((b, i) => ({ name: b.path, content: contents[i]! }));
+}
+
+/** The contents of some blobs with one `git cat-file --batch`: `<sha> blob <size>\n<bytes>\n` for each. */
+function readBlobs(blobs: readonly Blob[], io: CliIo): Uint8Array[] {
+  if (blobs.length === 0) return [];
+  const out = git(io, ['cat-file', '--batch'], blobs.map((b) => b.sha + '\n').join(''));
+  if (out === null) throw new CliError('git cat-file failed');
+  let at = 0;
+  return blobs.map((b) => {
+    const start = out.indexOf(10, at) + 1;
+    at = start + b.size + 1;
+    return out.subarray(start, start + b.size);
   });
 }
 
 /** Git external diff protocol: path old-file old-hash old-mode new-file new-hash new-mode. */
 export function runGitDiff(args: readonly string[], options: CompareOptions, io: CliIo): number {
   const [, oldFile, , oldMode, newFile, , newMode] = args as [string, string, string, string, string, string, string];
-  return guarded(io, () => compareGit(
+  return guarded(options, io, () => compareGit(
     oldMode === '000000' ? emptyGitInput() : gitInput(oldFile, io),
     newMode === '000000' ? emptyGitInput() : gitInput(newFile, io), options, io));
 }
@@ -72,26 +116,15 @@ function compareGit(before: DocumentInput, after: DocumentInput, options: Compar
       options.pentahoVersion === undefined ? input : { ...input, pentahoVersion: options.pentahoVersion };
     changes = compareDocuments(versioned(before), versioned(after), config);
   }
-  return report(changes, config, options, io);
-}
-
-function guarded(io: CliIo, body: () => number): number {
-  try {
-    return body();
-  } catch (e) {
-    if (e instanceof CliError || isFsError(e)) {
-      io.stderr('ktrdiff: ' + e.message + '\n');
-      return 2;
-    }
-    throw e;
-  }
+  const name = after.name === ABSENT ? before.name : before.name === ABSENT || before.name === after.name ? after.name : `${before.name} → ${after.name}`;
+  return report(changes, name, config, options, io);
 }
 
 /** Runs git; returns stdout, or null on a non-zero exit. A missing git binary is a user error. */
-function git(io: CliIo, args: readonly string[], forwardStderr = false): Uint8Array | null {
+function git(io: CliIo, args: readonly string[], input = '', forwardStderr = false): Uint8Array | null {
   try {
     return new Uint8Array(execFileSync('git', args, {
-      cwd: io.cwd, maxBuffer: MAX_GIT_OUTPUT, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+      cwd: io.cwd, maxBuffer: MAX_GIT_OUTPUT, input, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
     }));
   } catch (e) {
     const err = e as NodeJS.ErrnoException & { status?: number | null; stderr?: Buffer };
@@ -179,7 +212,7 @@ export function runGitInstall(args: GitInstallArgs, io: CliIo): number {
 
 function gitConfig(io: CliIo, key: string, value: string): boolean {
   try {
-    return git(io, ['config', key, value], true) !== null;
+    return git(io, ['config', key, value], '', true) !== null;
   } catch (e) {
     if (e instanceof CliError) return false;
     throw e;
